@@ -25,6 +25,15 @@
   --code-bg:#0c0c11;
   --shadow:0 18px 50px rgba(0,0,0,.45);
   --nav-bg:rgba(10,10,14,.72);
+  /* glass header: tints are --bg mixed with the sakura accent */
+  --glass-tint:rgba(174,116,128,.11);
+  --glass-strong:rgba(28,19,24,.78);
+  --glass-solid:rgba(22,16,21,.97);
+  --glass-border:rgba(244,167,180,.18);
+  --glass-edge:rgba(255,232,237,.22);
+  --glass-pill:rgba(244,167,180,.13);
+  --glass-shadow:0 12px 32px rgba(0,0,0,.38);
+  --glass-filter:blur(20px) saturate(140%) brightness(.5);
   --serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
@@ -47,6 +56,14 @@
   --code-bg:#f2f0ed;
   --shadow:0 18px 45px rgba(60,40,60,.12);
   --nav-bg:rgba(248,246,243,.8);
+  --glass-tint:rgba(236,196,204,.14);
+  --glass-strong:rgba(250,242,242,.84);
+  --glass-solid:rgba(250,244,243,.97);
+  --glass-border:rgba(208,95,126,.2);
+  --glass-edge:rgba(255,255,255,.95);
+  --glass-pill:rgba(208,95,126,.12);
+  --glass-shadow:0 10px 28px rgba(90,45,65,.13);
+  --glass-filter:blur(20px) saturate(140%) contrast(.25) brightness(1.55);
 }
 
 /* ---- reset ---- */
@@ -76,14 +93,31 @@ img{max-width:100%}
 .bg-orb.o2{width:420px;height:420px;background:var(--silver);bottom:-180px;left:-140px;opacity:.1}
 
 /* ---- top nav ---- */
+/* floating glass pill. --nav-pad is the inset at both ends; the width formula follows
+   the .container gutter, so brand and button line up with the text column below. */
 .topnav{
-  position:sticky;top:0;z-index:50;
+  --nav-pad:20px;
+  position:sticky;top:12px;z-index:50;
   display:flex;align-items:center;justify-content:space-between;gap:16px;
-  padding:14px clamp(20px,5vw,48px);
-  background:var(--nav-bg);
-  backdrop-filter:saturate(140%) blur(14px);
-  -webkit-backdrop-filter:saturate(140%) blur(14px);
-  border-bottom:1px solid var(--line-soft);
+  width:min(calc(920px + 2 * var(--nav-pad)),calc(100% - 2 * clamp(20px,5vw,40px) + 2 * var(--nav-pad)));
+  margin:12px auto 0;
+  padding:9px var(--nav-pad);
+  border-radius:32px;
+}
+/* the glass sits on a pseudo-element so the nested phone menu can blur the page too */
+.topnav::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+  background:var(--glass-tint);
+  -webkit-backdrop-filter:var(--glass-filter);
+  backdrop-filter:var(--glass-filter);
+  border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 var(--glass-edge),var(--glass-shadow);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .topnav::before{background:var(--glass-solid)}
+}
+@media (prefers-reduced-transparency:reduce){
+  .topnav::before{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 .brand{display:flex;align-items:center;gap:12px;font-family:var(--serif);font-weight:600}
 .brand .mark{
@@ -97,19 +131,15 @@ img{max-width:100%}
 .brand .kanji{font-family:var(--kanji);color:var(--acc);font-size:1rem;margin-left:2px}
 .navlinks{display:flex;align-items:center;gap:4px}
 .navlinks a{
-  color:var(--mute);font-size:.94rem;font-weight:500;
-  padding:8px 14px;border-radius:10px;position:relative;
+  color:color-mix(in srgb,var(--ink) 45%,var(--mute));font-size:.94rem;font-weight:500;
+  padding:6px 11px;border-radius:99px;position:relative;white-space:nowrap;
 }
-.navlinks a:hover{color:var(--ink);background:var(--line-soft)}
-.navlinks a.active{color:var(--acc)}
-.navlinks a.active::after{
-  content:"";position:absolute;left:14px;right:14px;bottom:4px;height:2px;
-  background:var(--acc);border-radius:2px;
-}
+.navlinks a:hover{color:var(--ink);background:var(--glass-pill)}
+.navlinks a.active{color:var(--acc);background:var(--glass-pill)}
 .theme{
   display:inline-flex;align-items:center;gap:8px;cursor:pointer;
   font:600 .9rem var(--sans);color:var(--ink);
-  background:var(--panel);border:1px solid var(--line);border-radius:99px;
+  background:var(--glass-tint);border:1px solid var(--glass-border);border-radius:99px;
   padding:7px 14px;transition:border-color .2s,transform .2s;
 }
 .theme:hover{border-color:var(--acc);transform:translateY(-1px)}
@@ -310,6 +340,7 @@ article th{background:var(--panel)}
 
 /* ---- responsive ---- */
 @media (max-width:720px){
+  .topnav{--nav-pad:8px}
   .navlinks{display:none}
   .hero .kanji-watermark{opacity:.04}
 }
