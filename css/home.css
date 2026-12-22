@@ -101,17 +101,49 @@ main:focus{outline:none}
 .edu-year{white-space:nowrap}
 
 /* ---- focus areas ---- */
-.domains{display:grid;grid-template-columns:1.25fr 1fr 1fr;border-top:1px solid var(--line)}
-.domain{padding:24px 24px 8px;border-left:1px solid var(--line)}
-.domain:first-child{padding-left:0;border-left:0}
-.domain h3{
-  margin:0 0 14px;font-family:var(--serif);font-weight:700;
-  font-size:clamp(2.2rem,5vw,3.4rem);line-height:1;letter-spacing:-.01em;
+/* one panel: Break in across the top, Defend and Build side by side below.
+   --g is the group colour: red for offence, blue for defence, purple for build */
+.domains{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden;
+  border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);
+  background:var(--panel);
 }
-.domain.break h3{color:var(--acc)}
-.domain.defend h3{color:var(--silver)}
-.domain ul{margin:0;padding:0;list-style:none;font-size:1.02rem}
-.domain li{padding:5px 0}
+.domain{
+  --label-h:44px;display:flex;flex-direction:column;
+  background:
+    linear-gradient(90deg,var(--g),transparent 85%) top/100% 2px no-repeat,
+    radial-gradient(85% 110% at 0% 0%,color-mix(in srgb,var(--g) 15%,transparent),transparent 75%);
+}
+.domain.break{--g:#ff6b6b;grid-column:1/-1}
+.domain.defend{--g:#5eb0ff;border-top:1px solid var(--line)}
+.domain.build{--g:#b794f6;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+:root[data-theme="light"] .domain.break{--g:#b71c1c}
+:root[data-theme="light"] .domain.defend{--g:#1a58b0}
+:root[data-theme="light"] .domain.build{--g:#7440c4}
+.domain h3{
+  height:var(--label-h);margin:0;padding:22px 22px 0;color:var(--g);
+  font:700 .75rem/22px var(--mono);letter-spacing:.22em;text-transform:uppercase;
+}
+.domain ul{flex:1;display:grid;margin:0;padding:0;list-style:none}
+.domain.break ul{grid-template-columns:repeat(4,minmax(0,1fr))}
+.domain.defend ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+.domain.build ul{grid-template-columns:minmax(0,1fr)}
+.domain li{position:relative;padding:18px 22px 26px;transition:background-color .2s ease}
+/* vertical hairlines run up past the group label, so every line meets an edge */
+.domain li+li::before{
+  content:"";position:absolute;left:0;top:calc(-1 * var(--label-h));bottom:0;width:1px;background:var(--line);
+}
+.ico{
+  display:grid;place-items:center;width:48px;height:48px;border-radius:14px;
+  color:var(--g);background:color-mix(in srgb,var(--g) 15%,transparent);
+  border:1px solid color-mix(in srgb,var(--g) 28%,transparent);
+  transition:background-color .2s ease,color .2s ease;
+}
+.ico svg{width:26px;height:26px}
+.domain h4{margin:16px 0 6px;font:700 1.02rem/1.35 var(--sans);color:var(--ink)}
+.domain p{margin:0;font-size:.92rem;line-height:1.6;color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
+.domain li:hover{background:color-mix(in srgb,var(--g) 5%,transparent)}
+.domain li:hover .ico{background:color-mix(in srgb,var(--g) 24%,transparent)}
 
 /* ---- contact ---- */
 #contact .lead{margin-bottom:24px}
@@ -127,6 +159,16 @@ main:focus{outline:none}
   .topnav{--nav-pad:12px;gap:8px}
   .navlinks{gap:2px}
   .navlinks a{padding:8px 4px;white-space:nowrap}
+}
+
+/* ---- tablet: focus panel in two columns ---- */
+@media (min-width:721px) and (max-width:900px){
+  .domain.defend,.domain.build{grid-column:1/-1}
+  .domain.build{border-left:0}
+  .domain.break ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .domain.break li:nth-child(n+3){border-top:1px solid var(--line)}
+  .domain.break li:nth-child(3)::before{display:none}
+  .domain.break li:nth-child(4)::before{top:0}
 }
 
 /* ---- phones ---- */
@@ -156,8 +198,17 @@ main:focus{outline:none}
   .verify-actions button,.verify-actions a{min-height:44px}
   .cert-main{grid-template-columns:minmax(0,1fr);padding:20px;gap:20px}
   .cert-pair{grid-template-columns:minmax(0,1fr)}
-  .domains{grid-template-columns:minmax(0,1fr);border-top:0}
-  .domain,.domain:first-child{padding:20px 0 14px;border-left:0;border-top:1px solid var(--line)}
+  .domains{grid-template-columns:minmax(0,1fr)}
+  .domain.defend,.domain.build{grid-column:auto;border-left:0}
+  .domain h3{padding-inline:18px}
+  .domain.break ul,.domain.defend ul{grid-template-columns:minmax(0,1fr)}
+  .domain li{
+    display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:auto 1fr;
+    column-gap:16px;align-content:start;padding:18px;
+  }
+  .domain li+li::before{top:0;right:0;bottom:auto;width:auto;height:1px}
+  .ico{grid-row:1/3}
+  .domain h4{margin:0 0 4px}
 }
 @media (max-width:520px){
   .topnav .kanji{display:none}
