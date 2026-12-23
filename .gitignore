@@ -1,0 +1,8 @@
+# Private: contains a phone number
+Youssef_Ashraf_CV.*
+
+# Raw Obsidian notes
+writeups/_notes/
+
+__pycache__/
+.claude/

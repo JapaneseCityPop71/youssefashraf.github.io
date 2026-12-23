@@ -21,6 +21,7 @@ Display: Shippori Mincho. Text: Zen Kaku Gothic New. Code: system monospace.
 - `index.html` home, with the three newest write-ups; `writeups.html` all of them; `projects.html` forwards to the projects section on the home page
 - `css/style.css` tokens, top bar, lists, article pages; `css/home.css` hero, focus panel, certificates
 - `js/theme.js` runs in the head so the theme never flashes; `js/main.js` menu, theme button, write-up lists; `js/home.js` section highlighting and certificate viewer; `js/blades.js` hero scene
+- Write-up cards: the whole card is the link, tinted red (offensive) or blue (defensive), with a visible button so it reads as clickable without hover
 - `posts.json` feeds both write-up lists; `build.py` turns the Obsidian notes in `writeups/_notes/` into pages and updates it (instructions at the top of the file)
 
 There is no build step for hosting. All links are relative, because the site is served from a sub-folder on GitHub Pages.
