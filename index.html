@@ -2,111 +2,63 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>
-(function(d){d.classList.add("js");var t="dark";try{if(localStorage.getItem("theme")==="light")t="light"}catch(e){}d.setAttribute("data-theme",t)})(document.documentElement);
-</script>
+<script src="js/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Youssef Ashraf | Security &amp; Networks</title>
-<meta name="description" content="Youssef Ashraf: CPTS-certified networks engineering student at the German University in Cairo, studying for CDSA and OSCP.">
+<title>Youssef Ashraf | Penetration tester</title>
+<meta name="description" content="Youssef Ashraf is a CPTS-certified penetration tester and Networks Engineering student at the German University in Cairo, studying for the CDSA and OSCP.">
+<meta property="og:title" content="Youssef Ashraf | Penetration tester">
+<meta property="og:description" content="Youssef Ashraf is a CPTS-certified penetration tester and Networks Engineering student at the German University in Cairo, studying for the CDSA and OSCP.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Zen+Old+Mincho&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap&text=%20%21%22%23%24%25%26%27%28%29%2A%2B%2C-.%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E_%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D~%E2%80%9C%E2%80%9D%E2%80%98%E2%80%99%E2%80%93%E2%80%94%E2%80%A6%C2%A9%E7%99%BD%E5%93%89%E6%95%A3%E3%82%8C%E5%8D%83%E6%9C%AC%E6%A1%9C%E3%80%81">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/home.css">
 </head>
 <body>
-<div class="bg-orb o1" aria-hidden="true"></div>
-<div class="bg-orb o2" aria-hidden="true"></div>
-
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="topnav">
   <a class="brand" href="index.html" aria-label="Youssef Ashraf, home">
     <span class="mark">YA</span>
     <span class="name">Youssef Ashraf</span>
-    <span class="kanji">白哉</span>
+    <span class="kanji" lang="ja">白哉</span>
   </a>
   <button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
-  <nav class="navlinks" id="navlinks" aria-label="Sections">
-    <a href="#about">About</a>
-    <a href="#certs">Certifications</a>
-    <a href="#education">Education</a>
+  <nav class="navlinks" id="navlinks" aria-label="Main">
     <a href="#focus">Focus</a>
-    <a href="projects.html">Projects</a>
-    <a href="writeups.html">Write-ups</a>
+    <a href="#certs">Certifications</a>
+    <a href="#writeups">Write-ups</a>
+    <a href="#projects">Projects</a>
+    <a href="#experience">Experience</a>
+    <a href="#skills">Skills</a>
     <a href="#contact">Contact</a>
   </nav>
-  <button class="theme" id="theme" type="button" aria-label="Toggle color theme"><span class="dot"></span><span id="themelabel">Dark</span></button>
+  <button class="theme" id="theme" type="button" aria-label="Toggle color theme"><span class="dot"></span><span id="themelabel">Light</span></button>
 </header>
 
-<main class="container" id="main" tabindex="-1">
+<main id="main" tabindex="-1">
 
   <section class="hero" id="about">
-    <span class="kanji-watermark" aria-hidden="true">白哉</span>
-    <p class="eyebrow">Offensive &amp; Defensive Security</p>
-    <h1>I break into networks so I can <span class="accent">learn to defend them</span>.</h1>
-    <p class="lead">I'm Youssef, a third-year Networks Engineering student at the German University in Cairo. I hold the HTB CPTS certification and I'm now studying for the CDSA and the OSCP.</p>
-    <div class="btns">
-      <a class="btn p" href="https://profile.hackthebox.com/profile/019d7cae-b767-723a-8b01-3640656a48f5" target="_blank" rel="noopener">View my HTB profile</a>
-      <a class="btn s" href="writeups.html">Read my write-ups</a>
-      <a class="btn s" href="https://www.linkedin.com/in/youssef-ashraf-a97a50333/" target="_blank" rel="noopener">Connect on LinkedIn</a>
+    <canvas id="blades" aria-hidden="true"></canvas>
+    <div class="container hero-text">
+      <h1><span>Youssef</span> <span>Ashraf</span></h1>
+      <p class="say">I break into networks so I can learn to defend them.</p>
+      <p class="lead">Certified penetration tester (HTB CPTS) and third-year Networks Engineering student at the German University in Cairo.</p>
+      <div class="btns">
+        <a class="btn p" href="writeups.html">Read my write-ups</a>
+        <a class="btn" href="https://profile.hackthebox.com/profile/019d7cae-b767-723a-8b01-3640656a48f5" target="_blank" rel="noopener">View my HTB profile</a>
+      </div>
     </div>
-    <a class="htb-badge" href="https://erebus.systems/tools/htb?u=CIairvoyance" target="_blank" rel="noopener">
-      <img src="https://erebus.systems/tools/htb/badge/CIairvoyance.svg" alt="CIairvoyance on Hack The Box" width="420" height="96">
-    </a>
   </section>
 
-  <section class="section" id="certs">
-    <h2 data-reveal>Certifications</h2>
-    <div class="card cert-main" data-reveal>
-      <div class="cert-text">
-        <div class="cert-head"><h3>CPTS: Certified Penetration Testing Specialist</h3><span class="pill">Earned</span></div>
-        <p>Hack The Box, earned 14 Sep 2026. Hands-on penetration testing across web applications, Active Directory and network infrastructure, ending in a practical exam and a professional report.</p>
-        <div class="verify">
-          <span class="verify-label">Certificate ID</span>
-          <code id="cid">HTBCERT-7A3D535646</code>
-          <span class="verify-actions">
-            <button type="button" id="copy">Copy ID</button>
-            <a href="https://www.hackthebox.com/certificates" target="_blank" rel="noopener">Verify</a>
-          </span>
-        </div>
-      </div>
-      <button class="cert-open" id="certopen" type="button" aria-haspopup="dialog" aria-controls="certdialog" aria-label="View the CPTS certificate at full size">
-        <img class="certimg" alt="HTB Certified Penetration Testing Specialist certificate awarded to Youssef Ashraf Saber, 14 Sep 2026" src="assets/cert.jpg" width="1287" height="910">
-      </button>
-    </div>
-    <div class="cert-pair">
-      <div class="card" data-reveal>
-        <div class="cert-head"><h3>CDSA: Certified Defensive Security Analyst</h3><span class="pill w">In progress</span></div>
-        <p>Hack The Box. Studying SOC operations, threat hunting, and defensive analysis.</p>
-      </div>
-      <div class="card" data-reveal>
-        <div class="cert-head"><h3>OSCP: Offensive Security Certified Professional</h3><span class="pill w">In progress</span></div>
-        <p>OffSec. Preparing for the 24-hour practical exam and report.</p>
-      </div>
-    </div>
-    <dialog class="cert-dialog" id="certdialog" aria-label="CPTS certificate">
-      <div class="cert-dialog-body">
-        <button class="cert-close" id="certclose" type="button" autofocus>Close</button>
-        <img alt="HTB Certified Penetration Testing Specialist certificate awarded to Youssef Ashraf Saber, 14 Sep 2026" src="assets/cert.jpg" width="1287" height="910">
-      </div>
-    </dialog>
-  </section>
-
-  <section class="section" id="education">
-    <h2 data-reveal>Education</h2>
-    <div class="edu" data-reveal>
-      <div>
-        <h3>German University in Cairo</h3>
-        <p>B.Sc. in Networks Engineering</p>
-      </div>
-      <span class="edu-year">3rd year</span>
-    </div>
-  </section>
+  <div class="container">
 
   <section class="section" id="focus">
-    <h2 data-reveal>Focus areas</h2>
-    <div class="domains" data-reveal>
+    <h2>Focus areas</h2>
+    <div class="domains">
       <div class="domain break">
         <h3>Break in</h3>
         <ul>
@@ -160,22 +112,122 @@
     </div>
   </section>
 
-  <section class="section" id="contact">
-    <h2 data-reveal>Contact</h2>
-    <p class="lead" data-reveal>The quickest way to reach me is <a href="https://www.linkedin.com/in/youssef-ashraf-a97a50333/" target="_blank" rel="noopener">LinkedIn</a>. To see my lab progress and rankings, visit my <a href="https://profile.hackthebox.com/profile/019d7cae-b767-723a-8b01-3640656a48f5" target="_blank" rel="noopener">Hack The Box profile</a>.</p>
-    <div class="btns" data-reveal>
+  <section class="section" id="certs">
+    <h2>Certifications</h2>
+    <div class="cert-main">
+      <div>
+        <h3>HTB Certified Penetration Testing Specialist (CPTS)</h3>
+        <p>Hack The Box, earned 14 Sep 2026. Hands-on testing across web applications, Active Directory and network infrastructure, ending in a practical exam and a professional report.</p>
+        <div class="verify">
+          <code id="cid">HTBCERT-7A3D535646</code>
+          <button type="button" id="copy" aria-live="polite">Copy ID</button>
+          <a href="https://www.hackthebox.com/certificates" target="_blank" rel="noopener">Verify</a>
+        </div>
+      </div>
+      <button class="cert-open" id="certopen" type="button" aria-haspopup="dialog" aria-label="View the CPTS certificate at full size">
+        <img alt="HTB Certified Penetration Testing Specialist certificate awarded to Youssef Ashraf Saber, 14 Sep 2026" src="assets/cert.jpg" width="1287" height="910" loading="lazy">
+      </button>
+    </div>
+    <div class="cert-more">
+      <div>
+        <h3>In progress</h3>
+        <ul>
+          <li><b>Certified Defensive Security Analyst (CDSA)</b><span>Hack The Box. SOC operations, threat hunting and defensive analysis.</span></li>
+          <li><b>Offensive Security Certified Professional (OSCP)</b><span>OffSec. Preparing for the 24-hour practical exam and report.</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Also completed</h3>
+        <ul>
+          <li><b>Penetration Testing</b><span>EDUX Academy, certified by the American Board.</span></li>
+          <li><b>CyberSecurity</b><span>Sprints X Microsoft Summer Camp.</span></li>
+        </ul>
+      </div>
+    </div>
+    <dialog class="cert-dialog" id="certdialog" aria-label="CPTS certificate">
+      <div class="cert-dialog-body">
+        <button class="btn cert-close" id="certclose" type="button" autofocus>Close</button>
+        <img alt="HTB Certified Penetration Testing Specialist certificate awarded to Youssef Ashraf Saber, 14 Sep 2026" src="assets/cert.jpg" width="1287" height="910" loading="lazy">
+      </div>
+    </dialog>
+  </section>
+
+  <section class="section" id="writeups">
+    <h2>Write-ups</h2>
+    <ul class="posts" id="list" data-limit="3"></ul>
+    <p class="more"><a class="btn" href="writeups.html">See all write-ups</a></p>
+  </section>
+
+  <section class="section" id="projects">
+    <h2>Projects</h2>
+    <div class="projects">
+      <div><h3>Burp Suite extension</h3><p>A custom extension for manipulating JWT tokens in lab research.</p></div>
+      <div><h3>Web application vulnerability scanner</h3><p>A Python lab tool that detects SQL injection and cross-site scripting.</p></div>
+      <div><h3>LDAP fuzzer</h3><p>A proof-of-concept generator that automates LDAP injection payloads.</p></div>
+      <div><h3>Metasploit payload automation</h3><p>Python scripts that automate payload generation.</p></div>
+    </div>
+  </section>
+
+  <section class="section split" id="experience">
+    <h2>Experience</h2>
+    <div>
+      <div class="entry">
+        <div class="entry-head"><h3>Hack The Box labs</h3><span>Sep 2026 to Nov 2026</span></div>
+        <p>Reached the Pro Hacker rank and published step-by-step write-ups covering Windows Active Directory and Linux targets.</p>
+        <a class="htb-badge" href="https://erebus.systems/tools/htb?u=CIairvoyance" target="_blank" rel="noopener">
+          <img src="https://erebus.systems/tools/htb/badge/CIairvoyance.svg" alt="CIairvoyance on Hack The Box" width="420" height="96" loading="lazy">
+        </a>
+      </div>
+      <div class="entry">
+        <div class="entry-head"><h3>Penetration testing labs</h3><span>2024</span></div>
+        <ul>
+          <li>Performed Pass-the-Hash attacks and pivoted through tunnels to move laterally across lab DMZ networks.</li>
+          <li>Tested authentication bypass by targeting business and system logic flaws.</li>
+          <li>Obtained Kerberos tickets (TGTs) through certificate-based authentication and Shadow Credentials, using gettgtpkinit and pyWhisker.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section split" id="skills">
+    <h2>Skills</h2>
+    <dl class="skills">
+        <div><dt>Penetration testing tools</dt><dd>Burp Suite, Metasploit, Nmap, Wireshark, Hashcat, John the Ripper, gobuster, ffuf, Ligolo-ng, Chisel</dd></div>
+        <div><dt>Active Directory tools</dt><dd>BloodHound, RustHound-CE, NetExec, bloodyAD, Impacket, Rubeus, Mimikatz, PowerView, Evil-WinRM</dd></div>
+        <div><dt>Active Directory attacks</dt><dd>Kerberoasting, Pass-the-Hash, Pass-the-Ticket, relay attacks, certificate-based attacks, ACL abuse, Resource-Based Constrained Delegation, DPAPI decryption</dd></div>
+        <div><dt>Web application security</dt><dd>SQL injection, cross-site scripting, CSRF, SSRF, file inclusion, file upload, command injection, insecure deserialization, authentication bypass</dd></div>
+        <div><dt>Programming languages</dt><dd>Python, Java, C#</dd></div>
+        <div><dt>Operating systems</dt><dd>Kali Linux, Parrot OS, Windows Server</dd></div>
+    </dl>
+  </section>
+
+  <section class="section split" id="education">
+    <h2>Education</h2>
+    <div class="entry">
+      <div class="entry-head"><h3>German University in Cairo</h3><span>2024 to present</span></div>
+      <p>B.Sc. in Networks Engineering, third year. GPA 1.23, Excellent (German scale, where 1.0 is the best grade). Coursework includes Network Security and Secure Coding Practices.</p>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <h2>Get in touch</h2>
+    <p class="lead">I'm based in Cairo, Egypt. LinkedIn is the quickest way to reach me.</p>
+    <div class="btns">
       <a class="btn p" href="https://www.linkedin.com/in/youssef-ashraf-a97a50333/" target="_blank" rel="noopener">Message me on LinkedIn</a>
-      <a class="btn s" href="https://profile.hackthebox.com/profile/019d7cae-b767-723a-8b01-3640656a48f5" target="_blank" rel="noopener">View my HTB profile</a>
+      <a class="btn" href="mailto:youssefashraf1092234@gmail.com">Email me</a>
+      <a class="btn" href="https://profile.hackthebox.com/profile/019d7cae-b767-723a-8b01-3640656a48f5" target="_blank" rel="noopener">View my HTB profile</a>
     </div>
   </section>
 
   <footer class="site-footer">
     <span>&copy; <span id="yr">2026</span> Youssef Ashraf</span>
-    <span>Scatter — <em>Senbonzakura</em></span>
+    <span class="nod"><span lang="ja">散れ、千本桜</span> Scatter, Senbonzakura</span>
   </footer>
+  </div>
 </main>
 
 <script src="js/main.js"></script>
 <script src="js/home.js"></script>
+<script src="js/blades.js"></script>
 </body>
 </html>

@@ -3,42 +3,48 @@
     "title": "HTB: Voleur",
     "date": "Sep 2026",
     "tag": "HackTheBox",
-    "summary": "Kerberos-only Active Directory box: enumerate with nxc and rusthound, abuse WriteSPN via bloodyAD to roast a service account, restore a tombstoned user with PowerView, and decrypt DPAPI blobs to reach Domain Admin.",
-    "url": "writeups/Voleur/voleur.html"
+    "summary": "Kerberos-only Active Directory: abuse WriteSPN to Kerberoast a service account, restore a deleted user and decrypt DPAPI credentials to reach Domain Admin.",
+    "url": "writeups/Voleur/voleur.html",
+    "platform": "Windows"
   },
   {
     "title": "HTB: DevHub",
     "date": "Oct 2026",
     "tag": "HackTheBox",
-    "summary": "An exposed MCPJam Inspector API gives RCE, a leaked Jupyter token pivots to a second user, and a root Flask service leaks the SSH keys for root.",
-    "url": "writeups/Devhub/devhub.html"
+    "summary": "An exposed MCPJam Inspector gives code execution (CVE-2026-23744), a leaked Jupyter token pivots to a second user, and a root service leaks SSH keys.",
+    "url": "writeups/Devhub/devhub.html",
+    "platform": "Linux"
   },
   {
     "title": "HTB: Checkpoint",
     "date": "Oct 2026",
     "tag": "HackTheBox",
-    "summary": "A windows box that assumes a breach  alex.turner / Checkpoint2024!, which is then used to restore a deleted user called Mark.Davies which had Write access to an SMB Share.",
-    "url": "writeups/Checkpoint/checkpoint.html"
+    "summary": "Gain a foothold through a malicious VS Code extension, then escalate through the BadSuccessor delegated managed service account weakness.",
+    "url": "writeups/Checkpoint/checkpoint.html",
+    "platform": "Windows"
   },
   {
     "title": "HTB: Garfield",
     "date": "Nov 2026",
     "tag": "HackTheBox",
-    "summary": "This box assumes a breach scenario with credentials j.arbuckle:Th1sD4mnC4t!@1978",
-    "url": "writeups/Garfield/garfield.html"
+    "summary": "Abuse logon script permissions for initial access, pivot with Ligolo-ng, then chain RBCD into a read-only domain controller golden ticket.",
+    "url": "writeups/Garfield/garfield.html",
+    "platform": "Windows"
   },
   {
     "title": "HTB: Enigma",
     "date": "Oct 2026",
     "tag": "HackTheBox",
-    "summary": "An NFS share leaks an onboarding PDF with credentials into RoundCube webmail; an OpenSTAManager arbitrary file upload gives a foothold, and OliveTin command injection on an internal service leads to root.",
-    "url": "writeups/Enigma/enigma.html"
+    "summary": "An NFS share leaks webmail credentials, an OpenSTAManager file upload gives a foothold, and OliveTin command injection leads to root.",
+    "url": "writeups/Enigma/enigma.html",
+    "platform": "Linux"
   },
   {
     "title": "HTB: Bedside",
     "date": "Nov 2026",
     "tag": "HackTheBox",
-    "summary": "so we have an http server at beside.htb so going there so looking around the main site is basically useless, so i tried searching for sub-directories, but nothing was found. So looks like th...",
-    "url": "writeups/Bedside/bedside.html"
+    "summary": "Unsafe deserialization twice: pdfminer.six (CVE-2025-64512) turns a file upload into a foothold, then MONAI (CVE-2025-58756) leads to root.",
+    "url": "writeups/Bedside/bedside.html",
+    "platform": "Linux"
   }
 ]

@@ -1,133 +1,83 @@
-/* Youssef Ashraf — site scripts (theme, reveal, petals, posts, cert copy) */
+/* Every page: theme button, menu, footer year, write-up lists */
 (function () {
   "use strict";
+  var root = document.documentElement;
+  var byId = function (id) { return document.getElementById(id); };
 
   /* ---------- theme ---------- */
-  var root = document.documentElement;
-  var themeBtn = document.getElementById("theme");
-  var themeLabel = document.getElementById("themelabel");
-  function applyTheme(t) {
-    root.setAttribute("data-theme", t);
-    if (themeLabel) themeLabel.textContent = t === "dark" ? "Light" : "Dark";
-    try { localStorage.setItem("theme", t); } catch (e) {}
+  var themeBtn = byId("theme"), themeLabel = byId("themelabel");
+  function label() {
+    if (themeLabel) themeLabel.textContent = root.getAttribute("data-theme") === "dark" ? "Light" : "Dark";
   }
-  var saved = null;
-  try { saved = localStorage.getItem("theme"); } catch (e) {}
-  // default to dark (Byakuya) unless user already chose light
-  applyTheme(saved === "light" ? "light" : "dark");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", function () {
-      applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  label();
+  if (themeBtn) themeBtn.addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("theme", next); } catch (e) {}
+    label();
+  });
+
+  /* ---------- menu on narrow screens ---------- */
+  var btn = byId("menu"), nav = byId("navlinks");
+  if (btn && nav) {
+    var setOpen = function (open) {
+      nav.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", String(open));
+    };
+    var isOpen = function () { return btn.getAttribute("aria-expanded") === "true"; };
+    btn.addEventListener("click", function () { setOpen(!isOpen()); });
+    nav.addEventListener("click", function (e) { if (e.target.closest("a")) setOpen(false); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && isOpen()) { setOpen(false); btn.focus(); }
+    });
+    document.addEventListener("click", function (e) {
+      if (isOpen() && !nav.contains(e.target) && !btn.contains(e.target)) setOpen(false);
+    });
+    window.matchMedia("(max-width: 980px)").addEventListener("change", function (e) {
+      if (!e.matches) setOpen(false);
     });
   }
 
-  /* ---------- scroll reveal ---------- */
-  var reveal = document.querySelectorAll("[data-reveal]");
-  if (reveal.length && "IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
-    reveal.forEach(function (el) { io.observe(el); });
-  } else {
-    reveal.forEach(function (el) { el.classList.add("in"); });
-  }
-
-  /* ---------- sakura petals ---------- */
-  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!reduced) {
-    var count = 14;
-    var frag = document.createDocumentFragment();
-    for (var i = 0; i < count; i++) {
-      var p = document.createElement("span");
-      p.className = "petal";
-      var size = (6 + Math.random() * 12).toFixed(1);
-      p.style.width = size + "px";
-      p.style.height = size + "px";
-      p.style.left = (Math.random() * 100).toFixed(2) + "%";
-      p.style.setProperty("--drift", ((Math.random() * 120 - 60).toFixed(0)) + "px");
-      p.style.setProperty("--spin", ((Math.random() * 520 - 260).toFixed(0)) + "deg");
-      p.style.animationDuration = (9 + Math.random() * 14).toFixed(1) + "s";
-      p.style.animationDelay = (-Math.random() * 20).toFixed(1) + "s";
-      p.style.opacity = (0.25 + Math.random() * 0.4).toFixed(2);
-      frag.appendChild(p);
-    }
-    document.body.appendChild(frag);
-  }
-
-  /* ---------- footer year ---------- */
-  var yr = document.getElementById("yr");
+  var yr = byId("yr");
   if (yr) yr.textContent = new Date().getFullYear();
 
-  /* ---------- copy certificate id (index) ---------- */
-  var copyBtn = document.getElementById("copy");
-  if (copyBtn) {
-    copyBtn.addEventListener("click", function () {
-      var idEl = document.getElementById("cid");
-      if (!idEl) return;
-      var done = function () { copyBtn.textContent = "Copied"; setTimeout(function () { copyBtn.textContent = "Copy ID"; }, 1800); };
-      try { navigator.clipboard.writeText(idEl.textContent).then(done, function () {}); } catch (e) { done(); }
-    });
+  /* ---------- write-up lists, from posts.json ---------- */
+  var list = byId("list");
+  if (!list) return;
+  var MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
+  function when(s) {
+    var m = /^([A-Za-z]{3})\s+(\d{4})$/.exec(s || "");
+    return m ? +m[2] * 12 + MONTHS.indexOf(m[1]) / 3 : 0;
   }
-
-  /* ---------- writeups list (writeups.html) ---------- */
-  var listEl = document.getElementById("list");
-  if (listEl) {
-    var MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
-    function sortPosts(posts) {
-      return posts.slice().sort(function (a, b) {
-        function key(s) {
-          var m = /^([A-Za-z]{3})\s+(\d{4})$/.exec(s || "");
-          return m ? (parseInt(m[2], 10) * 12 + (MONTHS[m[1]] || 0)) : 0;
-        }
-        return key(b.date) - key(a.date);
-      });
-    }
-    function render(posts) {
-      listEl.innerHTML = "";
-      if (!posts || !posts.length) {
-        listEl.innerHTML = '<p class="lead">No write-ups yet. The first ones are on the way.</p>';
-        return;
-      }
-      sortPosts(posts).forEach(function (p, idx) {
-        var a = document.createElement("a");
-        a.className = "post-card";
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+  function note(text) {
+    var li = el("li"), p = el("p", "lead", text);
+    p.style.padding = "22px 0";
+    li.appendChild(p);
+    list.replaceChildren(li);
+  }
+  fetch("posts.json")
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (posts) {
+      if (!posts.length) return note("No write-ups yet.");
+      posts.sort(function (a, b) { return when(b.date) - when(a.date); });
+      if (list.dataset.limit) posts = posts.slice(0, +list.dataset.limit);   // home page preview
+      list.replaceChildren.apply(list, posts.map(function (p) {
+        var li = el("li"), a = el("a"), d = el("span", "d");
         a.href = p.url;
-        a.setAttribute("data-reveal", "");
-        a.style.transitionDelay = (idx * 60) + "ms";
-        a.innerHTML =
-          '<div class="post-top">' +
-            '<span class="post-date">' + (p.date || "") + '</span>' +
-            '<span class="post-tag">' + (p.tag || "Write-up") + '</span>' +
-          '</div>' +
-          '<h3>' + escapeHtml(p.title || "Untitled") + '</h3>' +
-          '<p>' + escapeHtml(p.summary || "") + '</p>' +
-          '<span class="read">Read write-up' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' +
-          '</span>';
-        listEl.appendChild(a);
-      });
-      // reveal the cards we just injected
-      var els = listEl.querySelectorAll("[data-reveal]");
-      if ("IntersectionObserver" in window) {
-        var io2 = new IntersectionObserver(function (entries) {
-          entries.forEach(function (e) {
-            if (e.isIntersecting) { e.target.classList.add("in"); io2.unobserve(e.target); }
-          });
-        }, { threshold: 0.1 });
-        els.forEach(function (el) { io2.observe(el); });
-      } else {
-        els.forEach(function (el) { el.classList.add("in"); });
-      }
-    }
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, function (c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-      });
-    }
-    fetch("posts.json").then(function (r) { return r.ok ? r.json() : null; })
-      .then(render)
-      .catch(function () { render([]); });
-  }
+        a.appendChild(el("span", "t", p.title.replace(/^HTB:\s*/, "")));
+        a.appendChild(el("span", "s", p.summary));
+        if (p.platform) d.appendChild(el("b", "", p.platform));
+        d.appendChild(document.createTextNode(p.date || ""));
+        a.appendChild(d);
+        li.appendChild(a);
+        return li;
+      }));
+    })
+    .catch(function () { note("The write-ups didn't load. Refresh the page to try again."); });
 })();

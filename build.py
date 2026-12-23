@@ -1,27 +1,34 @@
 #!/usr/bin/env python3
 """
-build.py — convert an Obsidian markdown note into a write-up page for
-youssefashraf.github.io.
+build.py - turn Obsidian notes into write-up pages.
 
-It:
-  1. Resolves the images referenced in the note (Obsidian ![[...]] embeds,
-     markdown ![](...) links, file:/// absolute paths, and relative paths).
-  2. Copies them into writeups/<Name>/images/<name>/imgNN.ext in document order.
-  3. Converts the markdown to HTML and wraps it in the site template.
-  4. Updates posts.json so the write-up shows up on writeups.html.
+    1. Copy your notes (.md) into   writeups/_notes/
+    2. Run                          python build.py
+    3. Upload the changed files to GitHub
 
-Usage:
-    python build.py "path/to/My Box writeup.md"
+For each note it makes writeups/<Name>/<name>.html, copies the images next to it,
+and updates posts.json, which feeds the home page and the write-ups page.
+Running it again is safe: a note with the same name updates its existing page.
 
-Options:
-    --title "Checkpoint"        Write-up title (default: first # heading or filename)
-    --date "Oct 2026"           Publication date (default: file mtime -> "Mon YYYY")
-    --tag "HackTheBox"          Tag badge (default: "HackTheBox")
-    --status "Retired"          Status label (default: "Retired")
-    --summary "..."             Card summary (default: first paragraph, trimmed)
-    --machine-url "https://..." HTB machine link (optional, not required)
+You don't have to copy a note first. This works too:
+    python build.py "D:/vault/HackTheBox Labs/DevHub.md"
 
-Dependencies: markdown  ->  pip install markdown
+    --dry-run          say what would happen, change nothing
+    --allow-missing    build even if some images can't be found (they are left out)
+
+Everything is worked out from the note. To decide something yourself, put any of
+these at the very top of the note:
+
+    ---
+    title: DevHub
+    date: Oct 2026
+    os: Linux
+    summary: One or two sentences for the list.
+    retired: true          adds the "published for a retired machine" line
+    draft: true            skips this note
+    ---
+
+Needs:  pip install markdown-it-py
 """
 
 import argparse
@@ -29,290 +36,580 @@ import datetime
 import json
 import re
 import shutil
+import struct
 import sys
+from html import escape, unescape
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 try:
-    import markdown as md
+    from markdown_it import MarkdownIt
+    from markdown_it.token import Token
 except ImportError:
-    sys.exit("Missing dependency. Run:  pip install markdown")
+    sys.exit("One library is missing. Run:  pip install markdown-it-py")
 
-# --------------------------------------------------------------------------
-# Configuration
-# --------------------------------------------------------------------------
-REPO_ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent
+WRITEUPS = ROOT / "writeups"
+NOTES = WRITEUPS / "_notes"      # GitHub Pages does not serve folders that start with _
 
-# Roots where the script searches for images it cannot resolve directly.
-# Add your Obsidian vault attachment folders here.
-ATTACHMENT_ROOTS = [
-    r"D:/obisidian/Java shit/gitbook/assets",
-    r"C:/Users/Asus/Documents/ShareX/Screenshots",
+# Where your images live. Searched by file name, first match wins.
+IMAGE_FOLDERS = [
+    "D:/obisidian/Java shit/gitbook/assets",
+    "D:/obisidian/Java shit/assets",
+    "C:/Users/Asus/Documents/ShareX/Screenshots",
 ]
+IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".bmp"}
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
-# --------------------------------------------------------------------------
-# Templates
-# --------------------------------------------------------------------------
-PAGE_TEMPLATE = """<!DOCTYPE html>
+PAGE = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="../../js/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{title} | Youssef Ashraf</title>
-<meta name="description" content="{description}">
+<title>%%TITLE%% | Youssef Ashraf</title>
+<meta name="description" content="%%SUMMARY%%">
+<meta property="og:title" content="%%TITLE%% | Youssef Ashraf">
+<meta property="og:description" content="%%SUMMARY%%">
+<meta property="og:type" content="article">
+<link rel="icon" href="../../assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Zen+Old+Mincho&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap&text=%20%21%22%23%24%25%26%27%28%29%2A%2B%2C-.%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E_%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D~%E2%80%9C%E2%80%9D%E2%80%98%E2%80%99%E2%80%93%E2%80%94%E2%80%A6%C2%A9%E7%99%BD%E5%93%89%E6%95%A3%E3%82%8C%E5%8D%83%E6%9C%AC%E6%A1%9C%E3%80%81">
 <link rel="stylesheet" href="../../css/style.css">
 </head>
 <body>
-<div class="bg-orb o1" aria-hidden="true"></div>
-<div class="bg-orb o2" aria-hidden="true"></div>
+<a class="skip" href="#main">Skip to content</a>
 
-<div class="wrap">
-  <a class="back" href="../../writeups.html">&larr; All write-ups</a>
+<header class="topnav">
+  <a class="brand" href="../../index.html" aria-label="Youssef Ashraf, home">
+    <span class="mark">YA</span>
+    <span class="name">Youssef Ashraf</span>
+    <span class="kanji" lang="ja">白哉</span>
+  </a>
+  <button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
+  <nav class="navlinks" id="navlinks" aria-label="Main">
+    <a href="../../index.html#focus">Focus</a>
+    <a href="../../index.html#certs">Certifications</a>
+    <a href="../../writeups.html" class="active">Write-ups</a>
+    <a href="../../index.html#projects">Projects</a>
+    <a href="../../index.html#experience">Experience</a>
+    <a href="../../index.html#skills">Skills</a>
+    <a href="../../index.html#contact">Contact</a>
+  </nav>
+  <button class="theme" id="theme" type="button" aria-label="Toggle color theme"><span class="dot"></span><span id="themelabel">Light</span></button>
+</header>
+
+<main class="wrap" id="main" tabindex="-1">
+  <a class="back" href="../../writeups.html">All write-ups</a>
   <header class="post-head">
-    <p class="eyebrow">{tag} &bull; {status}</p>
-    <h1>{title}</h1>
-    <p class="meta"><span>{date}</span><span class="pill">{tag}</span></p>
+    <h1>%%TITLE%%</h1>
+    <p class="meta">%%META%%</p>
   </header>
   <article>
-{body}
+%%BODY%%
   </article>
-  <div class="article-footer">Written by Youssef Ashraf. Published for a retired HTB machine, in line with HTB's write-up policy.</div>
-</div>
+  <p class="article-footer">Written by Youssef Ashraf.%%RETIRED%%</p>
+  <footer class="site-footer">
+    <span>&copy; <span id="yr">2026</span> Youssef Ashraf</span>
+    <span class="nod"><span lang="ja">散れ、千本桜</span> Scatter, Senbonzakura</span>
+  </footer>
+</main>
 
 <script src="../../js/main.js"></script>
 </body>
 </html>
 """
 
-# --------------------------------------------------------------------------
-# Helpers
-# --------------------------------------------------------------------------
-# Single alternation so image order is preserved across wikilink + markdown
-# embeds in document order.
-IMG_RE = re.compile(r"!\[\[([^\]]+)\]\]|!\[([^\]]*)\]\(([^)]+)\)")
+RETIRED = " Published for a retired HTB machine, in line with HTB's write-up policy."
 
 
-def slugify(text: str) -> str:
-    """'DevHub' -> 'devhub'"""
-    return re.sub(r"[^a-z0-9]+", "", text.lower()) or "writeup"
+# ---------------------------------------------------------------- the note
+def read_note(path):
+    """Return (settings from the top of the note, the rest of the text)."""
+    text = path.read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n")
+    m = re.match(r"\s*---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", text, re.S)
+    meta = {}
+    if m:
+        for line in m.group(1).splitlines():
+            kv = re.match(r"([\w-]+)\s*:\s*(.+)", line)
+            if kv:
+                meta[kv.group(1).lower()] = kv.group(2).strip().strip("\"'")
+        text = text[m.end():]
+    return meta, text
 
 
-def safe_name(text: str) -> str:
-    """Sanitise a title into a folder-safe name (keeps case)."""
-    return re.sub(r'[<>:"/\\|?*]', "", text).strip() or "Writeup"
+def yes(value):
+    return str(value).lower() in ("true", "yes", "1")
 
 
-def month_name(m: int) -> str:
-    return ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]
+def slugify(text):
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
 
 
-def find_by_basename(roots, basename):
-    """Search candidate roots recursively for a file matching basename."""
-    for root in roots:
-        r = Path(root)
-        if not r.is_dir():
-            continue
-        try:
-            for hit in r.rglob(basename):
-                if hit.is_file():
-                    return hit
-        except OSError:
-            continue
+def clean_name(stem):
+    """'Voleur Writeup(Kerberos)' -> 'Voleur'"""
+    s = stem.replace("_", " ")
+    s = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", s)
+    s = re.sub(r"\b(htb|hack ?the ?box|write[ -]?ups?|writups?|walk ?through)\b", " ", s, flags=re.I)
+    return re.sub(r"\s+", " ", s).strip(" -–—:")
+
+
+def nice_date(value):
+    m = re.match(r"(\d{4})-(\d{1,2})", value)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return f"{MONTHS[int(m.group(2)) - 1]} {m.group(1)}"
+    m = re.match(r"([A-Za-z]{3})[a-z]*\.? (?:\d{1,2},? )?(\d{4})$", value)
+    if m and m.group(1).title() in MONTHS:
+        return f"{m.group(1).title()} {m.group(2)}"
     return None
 
 
-def resolve_source(src: str, note_dir: Path):
-    """Turn an image reference into a Path on disk, or None."""
-    src = src.strip()
-    if src.startswith(("http://", "https://")):
-        return None  # external, leave as-is
-
-    decoded = unquote(src)
-
-    # file:///C:/...  ->  C:/...
-    if decoded.startswith("file://"):
-        decoded = decoded[len("file://"):].lstrip("/")
-        # on windows a leading drive letter is expected
-        p = Path(decoded)
-        return p if p.is_file() else None
-
-    # absolute windows path  C:\... or C:/...  or UNC
-    if re.match(r"^[A-Za-z]:[\\/]", decoded) or decoded.startswith(("/", "\\")):
-        p = Path(decoded)
-        return p if p.is_file() else None
-
-    # relative to the note
-    p = (note_dir / decoded).resolve()
-    if p.is_file():
-        return p
-
-    # fall back: search attachment roots by basename
-    return find_by_basename([note_dir, *ATTACHMENT_ROOTS], Path(decoded).name)
+def guess_os(text):
+    """Nmap says it outright when it can; otherwise count giveaways."""
+    m = re.search(r"\bOS: (Linux|Windows)\b", text) or re.search(
+        r"(?i)\b(?:OS|operating system)\**:\**\s*(Linux|Windows)\b", text)
+    if m:
+        return m.group(1).title()
+    win = len(re.findall(r"(?i)evil-winrm|nt authority|kerbero|\bC:\\|domain admin|bloodhound|microsoft-ds|msrpc", text))
+    lin = len(re.findall(r"(?i)\bubuntu|\bdebian|openssh|/home/|/root/|www-data|\bsuid\b|/var/www|linpeas", text))
+    if max(win, lin) < 3 or win == lin:
+        return ""
+    return "Windows" if win > lin else "Linux"
 
 
-def extract_images(text: str, note_dir: Path):
-    """
-    Return (new_text, images) where images is a list of resolved Paths in
-    document order, and new_text has every local image reference rewritten
-    to a placeholder marker.
-    """
-    images = []  # list of (resolved_path, alt)
-
-    def repl(m):
-        alt = ""
-        target = None
-        if m.group(0).startswith("![["):  # wikilink embed
-            raw = m.group(1)
-            parts = raw.split("|")
-            filename = parts[0].strip()
-            alt = parts[1].strip() if len(parts) > 1 else filename
-            target = filename
-        else:  # markdown image
-            alt = m.group(2)
-            target = m.group(3)
-
-        resolved = resolve_source(target, note_dir)
-        if resolved is None:
-            return m.group(0)  # leave external / unresolvable untouched
-        images.append((resolved, alt))
-        return f"![](@@IMG{len(images) - 1}@@)"
-
-    return IMG_RE.sub(repl, text), images
+SECRET = re.compile(r"(?i)\bcreds?\b|credential|passw|\bhash(es)?\b|\bflags?\b|[0-9a-f]{16}|\b[\w.]+ ?[:/] ?\S*\d\S*[!@#$%^&*]")
 
 
-def first_paragraph_summary(text: str, limit: int = 190) -> str:
-    for para in text.split("\n\n"):
-        p = para.strip()
-        if not p or p.startswith(("#", "```", "![", "-", ">", "|")):
-            continue
-        # strip inline markdown
-        p = re.sub(r"`([^`]*)`", r"\1", p)
-        p = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", p)
-        p = re.sub(r"[*_]{1,3}([^*_]+)[*_]{1,3}", r"\1", p)
-        p = re.sub(r"\s+", " ", p).strip()
-        if p:
-            return p[:limit].rstrip() + ("..." if len(p) > limit else "")
-    return ""
+def guess_summary(body_html, title, system):
+    """The note's opening paragraph if it reads like an introduction, else a plain sentence.
+    Never one that could show a login or a flag."""
+    m = re.match(r"\s*<p>(.*?)</p>", body_html, re.S)
+    t = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", m.group(1)))).strip() if m else ""
+    t = re.sub(r" ([,.;:])", r"\1", t)
+    if len(t) >= 70 and not SECRET.search(t) and not re.search(r"(?i)\b[nr](map|ustscan)\b|\w:.*\w: ", t):
+        if len(t) > 190:
+            stop = max(t.rfind(". ", 70, 190), t.rfind(", ", 70, 190))
+            t = t[:stop].rstrip(" ,.") + "." if stop > 0 else t[:187].rsplit(" ", 1)[0] + "..."
+        return t[0].upper() + t[1:]
+    return f"A step-by-step walkthrough of {title}, a {system + ' ' if system else ''}machine on Hack The Box."
 
 
-# --------------------------------------------------------------------------
-# Main
-# --------------------------------------------------------------------------
-def main():
-    ap = argparse.ArgumentParser(description="Convert an Obsidian note into a write-up page.")
-    ap.add_argument("note", help="Path to the .md note")
-    ap.add_argument("--title", help="Write-up title")
-    ap.add_argument("--date", help='Date, e.g. "Oct 2026"')
-    ap.add_argument("--tag", default="HackTheBox", help="Tag badge")
-    ap.add_argument("--status", default="Retired", help="Status label")
-    ap.add_argument("--summary", help="Card summary")
-    ap.add_argument("--machine-url", help="HTB machine link")
-    args = ap.parse_args()
+# ---------------------------------------------------------------- images
+class Images:
+    """Finds the images a note uses and gives each one its address on the site."""
+    index = None
 
-    note = Path(args.note).expanduser()
-    if not note.is_file():
-        sys.exit(f"Not found: {note}")
+    def __init__(self, note, slug, title, published=()):
+        self.note, self.slug, self.title = note, slug, title
+        self.published = published       # images on the current page, in order, if it matches this note
+        self.found, self.missing, self.remote, self.reused = [], [], [], []
+        self.count = 0
 
-    text = note.read_text(encoding="utf-8", errors="replace")
+    @classmethod
+    def by_name(cls, name):
+        if cls.index is None:
+            cls.index = {}
+            for folder in [WRITEUPS / "_notes", *map(Path, IMAGE_FOLDERS)]:
+                if folder.is_dir():
+                    for f in sorted(folder.rglob("*")):
+                        if f.suffix.lower() in IMAGE_TYPES:
+                            cls.index.setdefault(f.name.lower(), f)
+        return cls.index.get(name.lower())
 
-    # --- title ---
-    title = args.title
-    if not title:
-        m = re.search(r"^#\s+(.+)$", text, flags=re.M)
-        if m:
-            title = m.group(1).strip()
-        else:
-            title = re.sub(r"\s*(writeup|write up|walkthrough)\s*$", "", note.stem,
-                           flags=re.I).strip()
-    title = title or "Writeup"
-
-    # --- date ---
-    if args.date:
-        date = args.date
-    else:
-        ts = datetime.datetime.fromtimestamp(note.stat().st_mtime)
-        date = f"{month_name(ts.month)} {ts.year}"
-
-    # --- summary ---
-    summary = args.summary or first_paragraph_summary(text)
-
-    # --- machine link (decorative intro is left to the note itself) ---
-    machine_url = args.machine_url
-
-    # --- images ---
-    new_text, images = extract_images(text, note.parent)
-
-    # --- output paths ---
-    folder = safe_name(title)
-    slug = slugify(title)
-    out_dir = REPO_ROOT / "writeups" / folder
-    img_dir = out_dir / "images" / slug
-    img_dir.mkdir(parents=True, exist_ok=True)
-
-    copied = []
-    for i, (src, alt) in enumerate(images, start=1):
-        ext = src.suffix or ".png"
-        dest = img_dir / f"img{i:02d}{ext}"
-        shutil.copy2(src, dest)
-        copied.append((src, dest))
-        rel = f"images/{slug}/{dest.name}"
-        new_text = new_text.replace(f"![](@@IMG{i - 1}@@)", f"![]({rel})")
-
-    # --- markdown -> html ---
-    body = md.markdown(
-        new_text,
-        extensions=["fenced_code", "tables", "sane_lists"],
-    )
-
-    description = summary or ""
-    page = PAGE_TEMPLATE.format(
-        title=title,
-        date=date,
-        tag=args.tag,
-        status=args.status,
-        description=description.replace('"', "&quot;"),
-        body=body,
-    )
-
-    html_path = out_dir / f"{slug}.html"
-    html_path.write_text(page, encoding="utf-8")
-
-    # --- posts.json ---
-    posts_path = REPO_ROOT / "posts.json"
-    posts = []
-    if posts_path.is_file():
+    def locate(self, src):
+        path = unquote(src)
+        path = re.sub(r"^file:/+(?=[A-Za-z]:)", "", path, flags=re.I)
+        path = path.split("#")[0].replace("\\", "/")
+        near = self.note.parent / path          # an absolute path replaces the folder
         try:
-            posts = json.loads(posts_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            posts = []
+            if near.is_file():
+                return near.resolve()
+        except OSError:
+            pass
+        return self.by_name(path.rsplit("/", 1)[-1])
 
-    url = f"writeups/{folder}/{slug}.html"
-    entry = {
-        "title": f"HTB: {title}" if not title.lower().startswith("htb") else title,
-        "date": date,
-        "tag": args.tag,
-        "summary": summary,
-        "url": url,
-    }
-    posts = [p for p in posts if p.get("url") != url]
-    posts.append(entry)
-    posts_path.write_text(
-        json.dumps(posts, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    def tag(self, src, alt):
+        self.count += 1
+        width = ""
+        m = re.search(r"(?:^|\|)\s*(\d+)(?:x\d+)?\s*$", alt)     # Obsidian size: ![[x.png|400]]
+        if m:
+            width, alt = m.group(1), alt[:m.start()]
+        if re.match(r"https?://", src, re.I):
+            self.remote.append(src)
+            url, size, number = src, "", None
+        else:
+            path = self.locate(src)
+            if not path and self.count <= len(self.published) and self.published[self.count - 1].is_file():
+                path = self.published[self.count - 1]
+                self.reused.append(path)
+            if not path or path.suffix.lower() not in IMAGE_TYPES:
+                self.missing.append(unquote(src).replace("\\", "/").rsplit("/", 1)[-1])
+                return ""
+            if path not in self.found:
+                self.found.append(path)
+            number = self.found.index(path) + 1
+            url = f"images/{self.slug}/{self.filename(number, path)}"
+            w, h = png_size(path)
+            size = f' width="{w}" height="{h}"' if w else ""
+        if not alt.strip() or re.search(r"(?i)^pasted image|^image$|\.\w{3,4}$", alt.strip()):
+            alt = f"{self.title} screenshot" + (f" {number}" if number else "")
+        style = f' style="width:{width}px"' if width else ""
+        return f'<img src="{escape(url)}" alt="{escape(alt.strip())}"{size}{style} loading="lazy">'
 
-    # --- report ---
-    print(f"title   : {entry['title']}")
-    print(f"date    : {date}")
-    print(f"html    : {html_path.relative_to(REPO_ROOT)}")
-    print(f"images  : {len(copied)}")
-    for src, dest in copied:
-        print(f"  {src.name} -> {dest.relative_to(REPO_ROOT)}")
-    print(f"posts   : updated {posts_path.name} ({len(posts)} entries)")
+    @staticmethod
+    def filename(number, path):
+        return f"img{number:02d}{path.suffix.lower()}"
+
+    def copy_to(self, folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        # reused images are in this folder already and may get a new number, so read them first
+        held = {p: p.read_bytes() for p in self.reused}
+        keep = set()
+        for i, path in enumerate(self.found, 1):
+            name = self.filename(i, path)
+            keep.add(name)
+            if path in held:
+                (folder / name).write_bytes(held[path])
+            else:
+                shutil.copyfile(path, folder / name)
+        for old in folder.glob("img[0-9][0-9]*.*"):              # left over from an earlier build
+            if old.name not in keep:
+                old.unlink()
+
+
+def png_size(path):
+    """Width and height stop the page jumping while images load."""
+    with open(path, "rb") as f:
+        head = f.read(24)
+    return struct.unpack(">II", head[16:24]) if head[:8] == b"\x89PNG\r\n\x1a\n" else (0, 0)
+
+
+# ---------------------------------------------------------------- Obsidian markdown
+def strip_comments(text):
+    """Remove %%Obsidian comments%%, but leave code alone."""
+    parts = re.split(r"(^[ \t>]*```.*?^[ \t>]*```[ \t]*$|`[^`\n]+`)", text, flags=re.S | re.M)
+    return "".join(p if i % 2 else re.sub(r"%%.*?%%", "", p, flags=re.S) for i, p in enumerate(parts))
+
+
+def unclosed_fence(text):
+    """Line number of a code block that never ends, or None."""
+    opened = None
+    for n, line in enumerate(text.split("\n"), 1):
+        m = re.match(r"[ \t>]*(`{3,}|~{3,})(.*)", line)
+        if not m:
+            continue
+        if opened is None:
+            opened = (n, m.group(1))
+        elif m.group(1)[0] == opened[1][0] and len(m.group(1)) >= len(opened[1]) and not m.group(2).strip():
+            opened = None
+    return opened and opened[0]
+
+
+def raw(html):
+    return Token("html_inline", "", 0, content=html)
+
+
+def wikilink(state, silent):
+    """[[Note]], [[Note|text]], ![[image.png]] and ![[image.png|400]]"""
+    m = re.compile(r"(!?)\[\[([^\[\]\n]+(?:\[\d+\][^\[\]\n]*)?)\]\]").match(state.src, state.pos)
+    if not m:
+        return False
+    if not silent:
+        target, _, label = m.group(2).partition("|")
+        target = target.strip()
+        images = state.env["images"]
+        if m.group(1) and Path(target).suffix.lower() in IMAGE_TYPES:
+            state.push("html_inline", "", 0).content = images.tag(target, label)
+        else:
+            name, _, heading = target.partition("#")
+            url = state.env["pages"].get(slugify(clean_name(name.rsplit("/", 1)[-1])))
+            text = escape(label.strip() or heading or name)
+            if not name and heading:
+                url = "#" + anchor(heading)
+            state.push("html_inline", "", 0).content = f'<a href="{escape(url)}">{text}</a>' if url else text
+    state.pos = m.end()
+    return True
+
+
+def anchor(text):
+    return re.sub(r"[^\w]+", "-", text.lower()).strip("-") or "section"
+
+
+def dress_text(text, in_link):
+    """Plain text: safe HTML, ==highlights==, simple tags and bare links."""
+    out = escape(text, quote=False)
+    out = re.sub(r"&lt;(br) ?/?&gt;", "<br>", out, flags=re.I)
+    out = re.sub(r"&lt;(u|kbd|sub|sup|mark)&gt;(.*?)&lt;/\1&gt;", r"<\1>\2</\1>", out, flags=re.I)
+    out = re.sub(r"==(?=\S)([^=\n]+?)(?<=\S)==", r"<mark>\1</mark>", out)
+    if not in_link:
+        out = re.sub(r"(?<![\w/\"])https?://(?:(?!&[lg]t;)[^\s<])+(?<![.,;:!?)'\"])",
+                     lambda m: f'<a href="{m.group(0)}" rel="noopener">{m.group(0)}</a>', out)
+    return out
+
+
+def dress_inline(children, env):
+    out, in_link, dead = [], 0, []
+    for t in children:
+        if t.type == "image":
+            alt = "".join(c.content for c in t.children or [])
+            out.append(raw(env["images"].tag(t.attrs["src"], alt)))
+        elif t.type == "link_open":
+            href = t.attrs["href"]
+            if re.match(r"https?:", href, re.I):
+                t.attrs["rel"] = "noopener"
+            elif not re.match(r"mailto:|#", href, re.I):          # a path on your computer
+                page = env["pages"].get(slugify(clean_name(Path(unquote(href).split("#")[0]).stem)))
+                if page:
+                    t.attrs["href"] = page
+                else:
+                    dead.append(True)
+                    continue
+            in_link += 1
+            dead.append(False)
+            out.append(t)
+        elif t.type == "link_close":
+            if dead.pop():
+                continue
+            in_link -= 1
+            out.append(t)
+        elif t.type == "text":
+            out.append(raw(dress_text(t.content, in_link)))
+        else:
+            out.append(t)
+    # images are blocks on the page, so a line break beside one is just extra space
+    is_img = lambda t: t.type == "html_inline" and t.content.startswith("<img")
+    return [t for i, t in enumerate(out) if not (
+        t.type in ("softbreak", "hardbreak")
+        and (i == 0 or i == len(out) - 1 or is_img(out[i - 1]) or is_img(out[i + 1])))]
+
+
+def render_fence(self, tokens, idx, options, env):
+    """```shell fold:Name  is a closed box, ```php title:shell.php  shows the name."""
+    info = unescape(tokens[idx].info).strip()
+    code = "\n".join(l.rstrip().replace("\u00a0", " ") for l in tokens[idx].content.rstrip().split("\n"))
+    lang = re.match(r"[\w+#-]+(?![\w:+#-])", info)
+    cls = f' class="language-{escape(lang.group(0).lower())}"' if lang else ""
+    pre = f"<pre><code{cls}>{escape(code, quote=False)}\n</code></pre>\n"
+    m = re.search(r"\b(fold|title):\s*(?:\"([^\"]*)\"|(\S*))", info)
+    fold = re.search(r"\bfold\b", info)
+    name = escape((m.group(2) or m.group(3) or "") if m else "")
+    if fold:
+        return f"<details>\n<summary>{name or 'Show output'}</summary>\n{pre}</details>\n"
+    return (f'<p class="file">{name}</p>\n' if name else "") + pre
+
+
+def callouts(tokens):
+    """> [!info] Title   and   > [!info]- Title  (closed until clicked)"""
+    for i, t in enumerate(tokens):
+        if t.type != "blockquote_open" or i + 2 >= len(tokens) or tokens[i + 2].type != "inline":
+            continue
+        kids = tokens[i + 2].children
+        first = kids[0].content if kids else ""
+        m = re.match(r"\[!(\w+)[^\]]*\]([+-]?)\s*", first)
+        if not m:
+            continue
+        cut = next((n for n, k in enumerate(kids) if k.type in ("softbreak", "hardbreak")), len(kids))
+        kids[0].content = first[m.end():]
+        title, tokens[i + 2].children = kids[:cut], kids[cut + 1:]
+        if not "".join(k.content for k in title).strip():
+            title = [Token("text", "", 0, content=m.group(1).capitalize())]
+        fold = bool(m.group(2))
+        end = next(n for n in range(i, len(tokens))
+                   if tokens[n].type == "blockquote_close" and tokens[n].level == t.level)
+        open_ = " open" if m.group(2) == "+" else ""
+        t.type, t.tag, t.nesting = "callout_open", "", 0
+        t.content = f"<details{open_}>\n<summary>" if fold else '<aside class="callout">\n<p class="callout-title">'
+        t.meta = {"title": title, "after": "</summary>\n" if fold else "</p>\n"}
+        tokens[end].type, tokens[end].nesting = "callout_close", 0
+        tokens[end].content = "</details>\n" if fold else "</aside>\n"
+
+
+def convert(text, env):
+    md = MarkdownIt("commonmark", {"html": False, "breaks": True}).enable(["table", "strikethrough"])
+    md.validateLink = lambda url: not re.match(r"\s*(javascript|vbscript|data):", url, re.I)
+    md.inline.ruler.before("link", "wikilink", wikilink)
+    md.add_render_rule("fence", render_fence)
+    md.add_render_rule("callout_open", lambda self, ts, i, o, env: ts[i].content + self.renderInline(
+        dress_inline(ts[i].meta["title"], env), o, env) + ts[i].meta["after"])
+    md.add_render_rule("callout_close", lambda self, ts, i, o, env: ts[i].content)
+
+    tokens = md.parse(strip_comments(text), env)
+    # the page already shows the title, so drop it from the top of the note
+    if tokens and tokens[0].type == "heading_open" and slugify(env["title"]) in slugify(tokens[1].content):
+        del tokens[:3]
+    shift = any(t.type == "heading_open" and t.tag == "h1" for t in tokens)
+    callouts(tokens)
+    used = set()
+    for i, t in enumerate(tokens):
+        if t.type in ("heading_open", "heading_close") and shift:
+            t.tag = f"h{min(6, int(t.tag[1]) + 1)}"
+        if t.type == "heading_open":
+            base = name = anchor(re.sub(r"[*_`]", "", tokens[i + 1].content))
+            n = 2
+            while name in used:
+                name, n = f"{base}-{n}", n + 1
+            used.add(name)
+            t.attrs["id"] = name
+        if t.type == "inline":
+            t.children = dress_inline(t.children, env)
+            if i > 1 and tokens[i - 2].type == "list_item_open" and t.children:
+                box = re.match(r"\[([ xX])\] ", t.children[0].content)
+                if box:
+                    t.children[0].content = (
+                        f'<input type="checkbox" disabled{" checked" if box.group(1) != " " else ""}> '
+                        + t.children[0].content[4:])
+    html = md.renderer.render(tokens, md.options, env)
+    return re.sub(r"<p>\s*</p>\n?", "", html).strip()
+
+
+# ---------------------------------------------------------------- build
+def load_posts():
+    path = ROOT / "posts.json"
+    if not path.is_file():
+        return []
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        sys.exit(f"posts.json has a mistake on line {e.lineno}, so nothing was changed. Fix it and run this again.")
+
+
+def build(path, posts, args):
+    """Build one note. Returns True if a page was made (or would be)."""
+    meta, text = read_note(path)
+    if yes(meta.get("draft")) or meta.get("publish", "").lower() == "false":
+        print(f"\n{path.name}\n  skipped, marked as a draft")
+        return False
+    if not text.strip():
+        print(f"\n{path.name}\n  skipped, the note is empty")
+        return False
+
+    title = clean_name(meta.get("title") or path.stem) or path.stem
+    if title.islower() and "title" not in meta:
+        title = title.title()
+    slug = slugify(title)
+    if not slug:
+        print(f"\n{path.name}\n  skipped, add a title: line at the top using English letters")
+        return False
+    post = next((p for p in posts if slugify(Path(unquote(p["url"])).stem) == slug), None)
+    if post:                                                     # keep the address and wording it already has
+        page = ROOT / unquote(post["url"])
+        if "title" not in meta:
+            title = re.sub(r"^HTB:\s*", "", post["title"])
+    else:
+        page = WRITEUPS / re.sub(r"[^\w-]+", "-", title).strip("-") / f"{slug}.html"
+    old = post or {}
+    old_page = page.read_text(encoding="utf-8") if page.is_file() else ""
+
+    # if an image is gone from your computer, the copy on the current page can stand in for it,
+    # but only when page and note have the same number of images, so each one lines up
+    in_page = re.findall(r'<img[^>]*?src="([^"]+)"', old_page.partition("<article>")[2])
+    in_note = Images(path, slug, title)
+    convert(text, {"images": in_note, "pages": {}, "title": title})
+    same = len(in_page) == in_note.count
+    images = Images(path, slug, title, [(page.parent / unquote(unescape(s))).resolve() for s in in_page] if same else ())
+    pages = {}
+    for p in posts:
+        pages[slugify(Path(unquote(p["url"])).stem)] = "../../" + p["url"]
+    body = convert(text, {"images": images, "pages": pages, "title": title})
+
+    system = (meta.get("os") or old.get("platform") or guess_os(text)).title()
+    date = nice_date(meta.get("date", "")) or old.get("date")
+    if not date:
+        # the newest pasted screenshot says when the box was done; a copied file's date may not
+        pasted = re.findall(r"Pasted(?: |%20)image(?: |%20)(20\d\d)(0[1-9]|1[0-2])\d{8}", text)
+        made = datetime.datetime.fromtimestamp(path.stat().st_mtime)
+        year, month = max((int(y), int(m)) for y, m in pasted) if pasted else (made.year, made.month)
+        date = f"{MONTHS[month - 1]} {year}"
+    summary = meta.get("summary") or meta.get("description") or old.get("summary") or guess_summary(body, title, system)
+    retired = yes(meta["retired"]) if "retired" in meta else "retired HTB machine" in old_page
+
+    print(f"\n{title}  ({path.name})")
+    fence = unclosed_fence(text)
+    if fence:
+        start = path.read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n").count("\n") - text.count("\n")
+        print(f"  ! the code block opened near line {fence + start} never closes, so the rest of the note may look like code")
+    if images.missing:
+        print(f"  ! {len(images.missing)} image(s) not found:")
+        for name in images.missing:
+            print(f"      {name}")
+        if not args.allow_missing:
+            print("  not built. Put them in writeups/_notes/, or run again with --allow-missing to leave them out")
+            args.failed += 1
+            return False
+    if images.remote:
+        print(f"  ! {len(images.remote)} image(s) load from other websites and will break if those sites remove them")
+
+    url = quote(page.relative_to(ROOT).as_posix())
+    print(f"  page     {page.relative_to(ROOT).as_posix()}{'  (update)' if post else '  (new)'}")
+    print(f"  images   {len(images.found)}" + (
+        f"  ({len(images.reused)} no longer on this computer, kept from the current page)" if images.reused else ""))
+    print(f"  listed   {system or 'unknown system, add os: to the note'}, {date}")
+    print(f"  summary  {summary}")
+    if not retired:
+        args.unretired.append(title)
+    if args.dry_run:
+        return True
+
+    images.copy_to(page.parent / "images" / slug)
+    line = "Hack The Box" + (f", {system}" if system else "") + f". Published {date}."
+    html = PAGE
+    for key, value in (("TITLE", escape(title)), ("SUMMARY", escape(summary)), ("META", escape(line)),
+                       ("RETIRED", RETIRED if retired else ""), ("BODY", body)):
+        html = html.replace(f"%%{key}%%", value)
+    page.write_text(html, encoding="utf-8", newline="\n")
+
+    entry = {"title": f"HTB: {title}", "date": date, "tag": old.get("tag", "HackTheBox"),
+             "summary": summary, "url": url, "platform": system}
+    if post:
+        posts[posts.index(post)] = entry
+    else:
+        posts.append(entry)
+    return True
+
+
+def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    ap = argparse.ArgumentParser(description="Turn Obsidian notes into write-up pages.")
+    ap.add_argument("notes", nargs="*", help="notes to build (default: every .md in writeups/_notes)")
+    ap.add_argument("--dry-run", action="store_true", help="say what would happen, change nothing")
+    ap.add_argument("--allow-missing", action="store_true", help="leave out images that can't be found")
+    args = ap.parse_args()
+    args.failed, args.unretired = 0, []
+
+    if args.notes:
+        notes = [Path(n).expanduser().resolve() for n in args.notes]
+        for n in notes:
+            if not n.is_file():
+                sys.exit(f"Not found: {n}")
+    else:
+        NOTES.mkdir(parents=True, exist_ok=True)
+        notes = sorted(NOTES.rglob("*.md"))
+        if not notes:
+            sys.exit(f"No notes yet. Copy your .md files into {NOTES} and run this again.")
+
+    posts, built, seen = load_posts(), 0, {}
+    for note in notes:
+        slug = slugify(clean_name(read_note(note)[0].get("title") or note.stem))
+        if slug and slug in seen:
+            print(f"\n{note.name}\n  skipped, it has the same name as {seen[slug]}")
+            args.failed += 1
+            continue
+        seen[slug] = note.name
+        if build(note, posts, args):
+            built += 1
+            if not args.dry_run:
+                (ROOT / "posts.json").write_text(
+                    json.dumps(posts, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    done = "would be built" if args.dry_run else "built"
+    print(f"\n{built} {done}" + (f", {args.failed} need attention" if args.failed else ""))
+    if args.unretired:
+        print(f"\nNot marked as retired: {', '.join(args.unretired)}\n"
+              "Hack The Box only allows public write-ups of retired machines. Once a machine is retired,\n"
+              "add  retired: true  at the top of its note. Until then, don't upload its page.")
+    sys.exit(1 if args.failed else 0)
 
 
 if __name__ == "__main__":

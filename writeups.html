@@ -2,48 +2,52 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="js/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Write-ups | Youssef Ashraf</title>
-<meta name="description" content="Hack The Box and lab write-ups by Youssef Ashraf.">
+<meta name="description" content="Hack The Box write-ups by Youssef Ashraf.">
+<meta property="og:title" content="Write-ups | Youssef Ashraf">
+<meta property="og:description" content="Hack The Box write-ups by Youssef Ashraf.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Zen+Old+Mincho&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap&text=%20%21%22%23%24%25%26%27%28%29%2A%2B%2C-.%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E_%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D~%E2%80%9C%E2%80%9D%E2%80%98%E2%80%99%E2%80%93%E2%80%94%E2%80%A6%C2%A9%E7%99%BD%E5%93%89%E6%95%A3%E3%82%8C%E5%8D%83%E6%9C%AC%E6%A1%9C%E3%80%81">
 <link rel="stylesheet" href="css/style.css">
-<style>@media (min-width:721px) and (max-width:860px){.topnav .kanji{display:none}.topnav .name,.navlinks a{white-space:nowrap}.navlinks a{padding:8px}}</style>
 </head>
 <body>
-<div class="bg-orb o1" aria-hidden="true"></div>
-<div class="bg-orb o2" aria-hidden="true"></div>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="topnav">
-  <a class="brand" href="index.html">
+  <a class="brand" href="index.html" aria-label="Youssef Ashraf, home">
     <span class="mark">YA</span>
     <span class="name">Youssef Ashraf</span>
-    <span class="kanji">白哉</span>
+    <span class="kanji" lang="ja">白哉</span>
   </a>
-  <nav class="navlinks" aria-label="Sections">
-    <a href="index.html">Home</a>
+  <button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
+  <nav class="navlinks" id="navlinks" aria-label="Main">
+    <a href="index.html#focus">Focus</a>
     <a href="index.html#certs">Certifications</a>
-    <a href="projects.html">Projects</a>
-    <a href="writeups.html" class="active">Write-ups</a>
+    <a href="writeups.html" class="active" aria-current="page">Write-ups</a>
+    <a href="index.html#projects">Projects</a>
+    <a href="index.html#experience">Experience</a>
+    <a href="index.html#skills">Skills</a>
+    <a href="index.html#contact">Contact</a>
   </nav>
-  <button class="theme" id="theme" type="button" aria-label="Toggle color theme"><span class="dot"></span><span id="themelabel">Dark</span></button>
+  <button class="theme" id="theme" type="button" aria-label="Toggle color theme"><span class="dot"></span><span id="themelabel">Light</span></button>
 </header>
 
-<main class="container">
-  <section class="hero" style="padding-bottom:8px">
-    <p class="eyebrow">Hack The Box &amp; lab notes</p>
+<main class="container" id="main" tabindex="-1">
+  <div class="page-head">
     <h1>Write-ups</h1>
     <p class="lead">Step-by-step notes from machines I've rooted, with the commands, screenshots and the reasoning behind each move.</p>
-  </section>
-
-  <section class="section" style="padding-top:16px">
-    <div class="grid" id="list"></div>
-  </section>
-
+  </div>
+  <ul class="posts" id="list"></ul>
+  <noscript><p class="lead">The list needs JavaScript.</p></noscript>
   <footer class="site-footer">
     <span>&copy; <span id="yr">2026</span> Youssef Ashraf</span>
-    <span><a href="index.html">Back home</a></span>
+    <span class="nod"><span lang="ja">散れ、千本桜</span> Scatter, Senbonzakura</span>
   </footer>
 </main>
 
