@@ -5,7 +5,9 @@
     "tag": "HackTheBox",
     "summary": "Kerberos-only Active Directory: abuse WriteSPN to Kerberoast a service account, restore a deleted user and decrypt DPAPI credentials to reach Domain Admin.",
     "url": "writeups/Voleur/voleur.html",
-    "platform": "Windows"
+    "platform": "Windows",
+    "side": "offensive",
+    "image": "writeups/Voleur/images/box.png"
   },
   {
     "title": "HTB: DevHub",
@@ -13,7 +15,9 @@
     "tag": "HackTheBox",
     "summary": "An exposed MCPJam Inspector gives code execution (CVE-2026-23744), a leaked Jupyter token pivots to a second user, and a root service leaks SSH keys.",
     "url": "writeups/Devhub/devhub.html",
-    "platform": "Linux"
+    "platform": "Linux",
+    "side": "offensive",
+    "image": "writeups/Devhub/images/box.png"
   },
   {
     "title": "HTB: Checkpoint",
@@ -21,7 +25,9 @@
     "tag": "HackTheBox",
     "summary": "Gain a foothold through a malicious VS Code extension, then escalate through the BadSuccessor delegated managed service account weakness.",
     "url": "writeups/Checkpoint/checkpoint.html",
-    "platform": "Windows"
+    "platform": "Windows",
+    "side": "offensive",
+    "image": "writeups/Checkpoint/images/box.png"
   },
   {
     "title": "HTB: Garfield",
@@ -29,7 +35,9 @@
     "tag": "HackTheBox",
     "summary": "Abuse logon script permissions for initial access, pivot with Ligolo-ng, then chain RBCD into a read-only domain controller golden ticket.",
     "url": "writeups/Garfield/garfield.html",
-    "platform": "Windows"
+    "platform": "Windows",
+    "side": "offensive",
+    "image": "writeups/Garfield/images/box.png"
   },
   {
     "title": "HTB: Enigma",
@@ -37,7 +45,9 @@
     "tag": "HackTheBox",
     "summary": "An NFS share leaks webmail credentials, an OpenSTAManager file upload gives a foothold, and OliveTin command injection leads to root.",
     "url": "writeups/Enigma/enigma.html",
-    "platform": "Linux"
+    "platform": "Linux",
+    "side": "offensive",
+    "image": "writeups/Enigma/images/box.png"
   },
   {
     "title": "HTB: Bedside",
@@ -45,6 +55,8 @@
     "tag": "HackTheBox",
     "summary": "Unsafe deserialization twice: pdfminer.six (CVE-2025-64512) turns a file upload into a foothold, then MONAI (CVE-2025-58756) leads to root.",
     "url": "writeups/Bedside/bedside.html",
-    "platform": "Linux"
+    "platform": "Linux",
+    "side": "offensive",
+    "image": "writeups/Bedside/images/box.png"
   }
 ]

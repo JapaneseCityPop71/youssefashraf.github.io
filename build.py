@@ -24,20 +24,27 @@ these at the very top of the note:
     date: Oct 2026
     os: Linux
     summary: One or two sentences for the list.
+    side: offensive        name colour in the list: offensive is red, defensive is blue
+    box: DevHub.png        picture next to the name. A file name, or the address of any
+                           player's achievement page for the box, such as
+                           https://labs.hackthebox.com/achievement/machine/1629075/903
+                           which also tells the script whether the box is retired
     retired: true          adds the "published for a retired machine" line
     draft: true            skips this note
     ---
 
-Needs:  pip install markdown-it-py
+Needs:  pip install markdown-it-py pillow
 """
 
 import argparse
 import datetime
+import io
 import json
 import re
 import shutil
 import struct
 import sys
+import urllib.request
 from html import escape, unescape
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -46,7 +53,7 @@ try:
     from markdown_it import MarkdownIt
     from markdown_it.token import Token
 except ImportError:
-    sys.exit("One library is missing. Run:  pip install markdown-it-py")
+    sys.exit("One library is missing. Run:  pip install markdown-it-py pillow")
 
 ROOT = Path(__file__).resolve().parent
 WRITEUPS = ROOT / "writeups"
@@ -179,10 +186,15 @@ def guess_os(text):
     return "Windows" if win > lin else "Linux"
 
 
+def guess_side(text):
+    """Sherlocks are Hack The Box's defensive labs. Everything else is treated as offensive."""
+    return "defensive" if re.search(r"(?i)\bsherlocks?\b", text) else "offensive"
+
+
 SECRET = re.compile(r"(?i)\bcreds?\b|credential|passw|\bhash(es)?\b|\bflags?\b|[0-9a-f]{16}|\b[\w.]+ ?[:/] ?\S*\d\S*[!@#$%^&*]")
 
 
-def guess_summary(body_html, title, system):
+def guess_summary(body_html, title, system, side):
     """The note's opening paragraph if it reads like an introduction, else a plain sentence.
     Never one that could show a login or a flag."""
     m = re.match(r"\s*<p>(.*?)</p>", body_html, re.S)
@@ -193,7 +205,8 @@ def guess_summary(body_html, title, system):
             stop = max(t.rfind(". ", 70, 190), t.rfind(", ", 70, 190))
             t = t[:stop].rstrip(" ,.") + "." if stop > 0 else t[:187].rsplit(" ", 1)[0] + "..."
         return t[0].upper() + t[1:]
-    return f"A step-by-step walkthrough of {title}, a {system + ' ' if system else ''}machine on Hack The Box."
+    kind = "defensive lab" if side == "defensive" else f"{system + ' ' if system else ''}machine"
+    return f"A step-by-step walkthrough of {title}, a {kind} on Hack The Box."
 
 
 # ---------------------------------------------------------------- images
@@ -284,6 +297,79 @@ def png_size(path):
     with open(path, "rb") as f:
         head = f.read(24)
     return struct.unpack(">II", head[16:24]) if head[:8] == b"\x89PNG\r\n\x1a\n" else (0, 0)
+
+
+# ---------------------------------------------------------------- the box picture
+ACHIEVEMENT = re.compile(r"https://labs\.hackthebox\.com/achievement/\w+/\d+/\d+/?$")
+AVATAR = re.compile(r"https://[\w.-]+\.(?:htb\.systems|hackthebox\.com)/[\w./-]*/avatar/[\w.-]+\.(?:png|jpe?g|webp)")
+
+
+def download(url, limit=5_000_000):
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request, timeout=30) as r:
+        data = r.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("the file is too large")
+    return data
+
+
+def read_achievement(url, slug):
+    """Return (picture address, is the box retired) from a public achievement page."""
+    page = download(url).decode("utf-8", "replace")
+    name = re.search(r"Owned (.+?) from Hack The Box", page)
+    if not name or slugify(name.group(1)) != slug:
+        raise ValueError(f"that page is about {name.group(1) if name else 'something else'}")
+    picture = AVATAR.search(page)
+    if not picture:
+        raise ValueError("there is no box picture on that page")
+    return picture.group(0), bool(re.search(r">\s*RETIRED\s*<", page))
+
+
+def save_box(data, target):
+    """Check it really is a picture and shrink it: the list shows it at 76 pixels."""
+    try:
+        from PIL import Image
+    except ImportError:
+        raise ValueError("one library is missing, run:  pip install pillow") from None
+    try:
+        img = Image.open(io.BytesIO(data)).convert("RGBA")
+    except Exception:
+        raise ValueError("the file is not a picture") from None
+    img.thumbnail((156, 156), Image.LANCZOS)
+    square = Image.new("RGBA", (156, 156))
+    square.paste(img, ((156 - img.width) // 2, (156 - img.height) // 2))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    square.save(target, optimize=True)
+
+
+def get_box(value, note, slug, page, dry_run, known_retired):
+    """Make images/box.png for a note. Returns (site address or None, retired or None, problem or None)."""
+    target = page.parent / "images" / "box.png"
+    here = quote(target.relative_to(ROOT).as_posix())
+    current = here if target.is_file() else None
+    retired = None
+    try:
+        if ACHIEVEMENT.match(value):
+            if current and known_retired:
+                return current, None, None                      # nothing left to look up
+            address, retired = read_achievement(value, slug)
+            if current:
+                return current, retired, None
+            data = None if dry_run else download(address)
+        elif re.match(r"https?:", value, re.I):
+            raise ValueError("use a file name or a labs.hackthebox.com/achievement/... address")
+        elif value:
+            path = Images(note, slug, "").locate(value)
+            if not path:
+                raise ValueError(f"{value} was not found")
+            data = path.read_bytes()
+        else:
+            return current, None, None if current else "no picture yet, add  box:  to the note"
+        if not dry_run:
+            save_box(data, target)
+        return here, retired, None
+    except (OSError, ValueError) as e:
+        return current, retired, f"box picture: {e}"
 
 
 # ---------------------------------------------------------------- Obsidian markdown
@@ -515,6 +601,11 @@ def build(path, posts, args):
     body = convert(text, {"images": images, "pages": pages, "title": title})
 
     system = (meta.get("os") or old.get("platform") or guess_os(text)).title()
+    side = meta.get("side", "").lower() or old.get("side") or guess_side(text)
+    if side not in ("offensive", "defensive"):
+        print(f"\n{path.name}\n  not built, side: must be offensive or defensive")
+        args.failed += 1
+        return False
     date = nice_date(meta.get("date", "")) or old.get("date")
     if not date:
         # the newest pasted screenshot says when the box was done; a copied file's date may not
@@ -522,7 +613,7 @@ def build(path, posts, args):
         made = datetime.datetime.fromtimestamp(path.stat().st_mtime)
         year, month = max((int(y), int(m)) for y, m in pasted) if pasted else (made.year, made.month)
         date = f"{MONTHS[month - 1]} {year}"
-    summary = meta.get("summary") or meta.get("description") or old.get("summary") or guess_summary(body, title, system)
+    summary = meta.get("summary") or meta.get("description") or old.get("summary") or guess_summary(body, title, system, side)
     retired = yes(meta["retired"]) if "retired" in meta else "retired HTB machine" in old_page
 
     print(f"\n{title}  ({path.name})")
@@ -541,11 +632,20 @@ def build(path, posts, args):
     if images.remote:
         print(f"  ! {len(images.remote)} image(s) load from other websites and will break if those sites remove them")
 
+    box, box_retired, box_problem = get_box(meta.get("box", ""), path, slug, page, args.dry_run, retired)
+    if box_retired is not None:
+        if retired and not box_retired:
+            print("  ! the note says retired, but Hack The Box says this machine is still active")
+        retired = box_retired
+    if box_problem:
+        print(f"  ! {box_problem}")
+
     url = quote(page.relative_to(ROOT).as_posix())
     print(f"  page     {page.relative_to(ROOT).as_posix()}{'  (update)' if post else '  (new)'}")
     print(f"  images   {len(images.found)}" + (
         f"  ({len(images.reused)} no longer on this computer, kept from the current page)" if images.reused else ""))
-    print(f"  listed   {system or 'unknown system, add os: to the note'}, {date}")
+    print(f"  listed   {system or 'unknown system, add os: to the note'}, {date}, {side}")
+    print(f"  box      {box or 'none'}")
     print(f"  summary  {summary}")
     if not retired:
         args.unretired.append(title)
@@ -561,7 +661,9 @@ def build(path, posts, args):
     page.write_text(html, encoding="utf-8", newline="\n")
 
     entry = {"title": f"HTB: {title}", "date": date, "tag": old.get("tag", "HackTheBox"),
-             "summary": summary, "url": url, "platform": system}
+             "summary": summary, "url": url, "platform": system, "side": side}
+    if box:
+        entry["image"] = box
     if post:
         posts[posts.index(post)] = entry
     else:
@@ -608,7 +710,8 @@ def main():
     if args.unretired:
         print(f"\nNot marked as retired: {', '.join(args.unretired)}\n"
               "Hack The Box only allows public write-ups of retired machines. Once a machine is retired,\n"
-              "add  retired: true  at the top of its note. Until then, don't upload its page.")
+              "add  retired: true  at the top of its note, or give it a box: achievement address and\n"
+              "the script checks for you. Until then, don't upload its page.")
     sys.exit(1 if args.failed else 0)
 
 
